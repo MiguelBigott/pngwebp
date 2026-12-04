@@ -253,6 +253,75 @@ $("#btn-cambiar-carpeta").addEventListener("click", async (e) => {
 });
 $("#btn-abrir-carpeta").addEventListener("click", () => api("/api/carpeta/abrir", {}));
 
+/* ---------------- Barras de desplazamiento al estilo macOS ----------------
+   Se ven mientras algo se desplaza o con el mouse junto a su borde derecho. */
+
+const DESPLAZABLES = ".panel.nuevas, .lista";
+const ocultarBarra = new WeakMap();
+function mostrarBarra(n) {
+  n.classList.add("desplazando");
+  clearTimeout(ocultarBarra.get(n));
+  ocultarBarra.set(n, setTimeout(() => n.classList.remove("desplazando"), 900));
+}
+document.addEventListener("scroll", (ev) => {
+  if (ev.target instanceof Element && ev.target.matches(DESPLAZABLES)) mostrarBarra(ev.target);
+}, true);
+document.addEventListener("mousemove", (ev) => {
+  const n = ev.target.closest?.(DESPLAZABLES);
+  if (!n || n.scrollHeight <= n.clientHeight) return;
+  if (ev.clientX >= n.getBoundingClientRect().right - 16) mostrarBarra(n);
+}, { passive: true });
+
+/* ---------------- Modo claro / oscuro ----------------
+   Oscuro por defecto (tema.js lo aplica antes de pintar). Al cambiar, el modo nuevo se abre en un
+   círculo desde el botón; la página anterior se queda quieta y solo se apaga un poco cuando llega
+   la noche. El sol y la luna se cambian al terminar. */
+
+const temaActual = () => (document.documentElement.dataset.tema === "oscuro" ? "oscuro" : "claro");
+
+function textoBotonTema() {
+  const b = $("#btn-tema");
+  const texto = t(temaActual() === "oscuro" ? "tema.aClaro" : "tema.aOscuro");
+  b.title = texto;
+  b.setAttribute("aria-label", texto);
+}
+
+function ponerTema(tema) {
+  document.documentElement.dataset.tema = tema;
+  try { localStorage.setItem("pw.tema", tema); } catch { /* sin almacenamiento */ }
+  textoBotonTema();
+}
+const iconoTema = () => { $("#btn-tema").dataset.icono = temaActual() === "oscuro" ? "sol" : "luna"; };
+iconoTema();
+textoBotonTema();
+
+let temaEnCurso = false;
+$("#btn-tema").addEventListener("click", () => {
+  // Un clic durante el cambio se ignora: si no, el anterior se corta a medias.
+  if (temaEnCurso) return;
+  const nuevo = temaActual() === "oscuro" ? "claro" : "oscuro";
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !document.startViewTransition) {
+    ponerTema(nuevo);
+    iconoTema();
+    return;
+  }
+  const r = $("#btn-tema").getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  // El círculo termina un 10 % más allá de la esquina más lejana, para cubrirla antes del final.
+  const radio = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.1;
+  temaEnCurso = true;
+  const transicion = document.startViewTransition(() => ponerTema(nuevo));
+  transicion.ready.then(() => {
+    const opciones = { duration: 460, easing: "cubic-bezier(.6, 0, .3, 1)" };
+    document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radio}px at ${x}px ${y}px)`] },
+      { ...opciones, pseudoElement: "::view-transition-new(root)" });
+    if (nuevo === "oscuro") {
+      document.documentElement.animate({ filter: ["brightness(1)", "brightness(.72)"] }, { ...opciones, pseudoElement: "::view-transition-old(root)" });
+    }
+  }).catch(() => {});
+  transicion.finished.then(iconoTema, iconoTema).finally(() => { temaEnCurso = false; });
+});
+
 /* ---------------- Ciclo ---------------- */
 
 let primera = true;
@@ -262,6 +331,7 @@ async function refrescar() {
     // Idioma: el que esté elegido en Codex (si cambia allí, la app cambia sola).
     if (e.idioma !== idiomaActual || primera) {
       aplicarIdioma(e.idioma);
+      textoBotonTema();
       $("#version").textContent = t("version", { version: e.version });
       document.body.classList.remove("cargando");
     }
@@ -291,6 +361,7 @@ if (typeof window.caArrastrar === "function") {
     const max = await window.caMaximizada();
     document.body.classList.toggle("maximizada", max);
     $("#btn-max").setAttribute("aria-label", t(max ? "restaurar" : "maximizar"));
+    $("#btn-max").title = t(max ? "restaurar" : "maximizar");
   };
   barra.addEventListener("dblclick", (ev) => {
     if (!ev.target.closest(interactivo)) window.caMaximizar().then(actualizarMaximizada);
@@ -303,6 +374,11 @@ if (typeof window.caArrastrar === "function") {
   $("#btn-cerrar").addEventListener("click", () => window.caCerrar());
   window.addEventListener("resize", actualizarMaximizada);
   actualizarMaximizada();
+  // Como en macOS: con la ventana en segundo plano, el semáforo se pone gris.
+  const actualizarActiva = () => document.body.classList.toggle("inactiva", !document.hasFocus());
+  window.addEventListener("focus", actualizarActiva);
+  window.addEventListener("blur", actualizarActiva);
+  actualizarActiva();
 } else {
   document.querySelectorAll(".redim").forEach((r) => r.remove());
 }

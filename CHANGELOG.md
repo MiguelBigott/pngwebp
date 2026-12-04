@@ -3,6 +3,15 @@
 Todas las versiones siguen [Versionado Semántico](https://semver.org/lang/es/). Cada una tiene su
 etiqueta `vX.Y.Z` y su página en [Releases](../../releases).
 
+## [1.4.0] - 2026-12-04
+
+### Cambiado
+- Skin «Vitrina», al estilo Apple y hermano de los de Codex y ClipVault: modo oscuro (predeterminado) y claro con revelado circular desde el botón de sol o luna, dos losas grises con títulos grandes, tamaños como control segmentado, la carpeta en una lista agrupada, barras de desplazamiento finas, semáforo a la derecha y botones en píldora. El azul es el color de acción; verde marca el ahorro y rojo, cuando el WebP pesa más o algo falla.
+- Textos con mayúscula inicial y PNG, JPG y WebP en mayúsculas, en los 8 idiomas.
+
+### Quitado
+- La tipografía Space Mono.
+
 ## [1.3.2] - 2026-10-22
 
 ### Seguridad
